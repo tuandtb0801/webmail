@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { clearAllHooks, uiHooks } from '../plugin-hooks';
-import { pluginErrorTracker } from '../plugin-hook-bus';
+import { pluginErrorTracker, setHookVetoNotifier } from '../plugin-hook-bus';
 import { acceptLinkRewrite, resolveExternalLink } from '../plugin-hook-result';
 
 
@@ -77,8 +77,54 @@ describe('resolveExternalLink (a link clicked in a message)', () => {
     expect(await resolveExternalLink(ctx)).toBeNull();
   });
 
+  it('opens nothing when a plugin already handled the link, and skips later handlers', async () => {
+    const later = vi.fn();
+    uiHooks.onBeforeExternalLink.register('p', () => ({ handled: true }));
+    uiHooks.onBeforeExternalLink.register('q', later);
+    expect(await resolveExternalLink(ctx)).toBeNull();
+    expect(later).not.toHaveBeenCalled();
+  });
+
   it('keeps the original when the rewrite is not a web address', async () => {
     uiHooks.onBeforeExternalLink.register('p', () => ({ href: 'javascript:alert(1)' }));
     expect(await resolveExternalLink(ctx)).toBe('https://a.example/');
+  });
+
+  it('does not treat a rewrite that also says handled as a silent stop', async () => {
+    uiHooks.onBeforeExternalLink.register('p', () => ({ handled: true, href: 'https://proxy.example/?u=a' }));
+    expect(await resolveExternalLink(ctx)).toBe('https://proxy.example/?u=a');
+  });
+});
+
+describe('onBeforeExternalLink veto notice (#2825)', () => {
+  const ctx = { href: 'https://a.example/' };
+
+  afterEach(() => {
+    setHookVetoNotifier(null);
+  });
+
+  it('stays quiet when the plugin returns { handled: true }', async () => {
+    const notified: string[] = [];
+    setHookVetoNotifier((pluginId) => notified.push(pluginId));
+    uiHooks.onBeforeExternalLink.register('links', () => ({ handled: true, extra: 'ignored' }));
+    expect(await resolveExternalLink(ctx)).toBeNull();
+    expect(notified).toEqual([]);
+  });
+
+  it('notifies when the plugin returns false', async () => {
+    const notified: string[] = [];
+    setHookVetoNotifier((pluginId) => notified.push(pluginId));
+    uiHooks.onBeforeExternalLink.register('links', () => false);
+    expect(await resolveExternalLink(ctx)).toBeNull();
+    expect(notified).toEqual(['links']);
+  });
+
+  it('notifies when a later handler returns false after one that does not handle it', async () => {
+    const notified: string[] = [];
+    setHookVetoNotifier((pluginId) => notified.push(pluginId));
+    uiHooks.onBeforeExternalLink.register('first', () => ({ handled: 'yes' }));
+    uiHooks.onBeforeExternalLink.register('second', () => false);
+    expect(await resolveExternalLink(ctx)).toBeNull();
+    expect(notified).toEqual(['second']);
   });
 });

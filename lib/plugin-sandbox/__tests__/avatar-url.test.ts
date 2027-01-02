@@ -2,6 +2,22 @@ import { describe, it, expect } from 'vitest';
 import { hookResultFor } from '../hook-payload';
 import type { InstalledPlugin } from '../../plugin-types';
 
+describe('onBeforeExternalLink answers from the sandbox (#2825)', () => {
+  const plugin = { id: 'links' } as InstalledPlugin;
+  const args = [{ href: 'https://a.example/' }];
+
+  it('forwards { handled: true } and drops anything else on it', () => {
+    expect(hookResultFor(plugin, 'onBeforeExternalLink', args, { handled: true })).toEqual({ handled: true });
+    expect(hookResultFor(plugin, 'onBeforeExternalLink', args, { handled: true, href: 'javascript:alert(1)', extra: 1 })).toEqual({ handled: true });
+  });
+
+  it('leaves a plain false and a rewrite unchanged', () => {
+    expect(hookResultFor(plugin, 'onBeforeExternalLink', args, false)).toBe(false);
+    expect(hookResultFor(plugin, 'onBeforeExternalLink', args, { href: 'https://proxy.example/?u=a' })).toEqual({ href: 'https://proxy.example/?u=a' });
+    expect(hookResultFor(plugin, 'onBeforeExternalLink', args, { handled: false })).toEqual({ handled: false });
+  });
+});
+
 describe('where an avatar may point', () => {
   /**
    * onAvatarResolve needs email:read only. The address a plugin returns becomes the src of an <img>

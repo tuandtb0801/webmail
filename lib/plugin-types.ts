@@ -1604,7 +1604,10 @@ export interface AttachmentPreview {
 /**
  * Passed to onBeforeExternalLink intercept handlers when the user clicks a
  * link that would navigate away from the app (typically inside an email body).
- * Return false to cancel the navigation. Mutate `href` to rewrite it.
+ * Return false to cancel the navigation, or `{ handled: true }` when the
+ * plugin already told the user (that skips "A plugin stopped this.").
+ * Return `{ href }` to send the click to another web address. Changing
+ * `href` in place has no effect: the handler receives a copy.
  */
 export interface ExternalLinkContext {
   /**

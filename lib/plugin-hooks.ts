@@ -483,7 +483,8 @@ export const uiHooks = {
   // the app (message bodies, the reader view, events, contacts,
   // notifications, unsubscribe links, other plugins' ui.openExternalUrl;
   // lib/plugin-hook-result.ts). Handler receives ExternalLinkContext; return
-  // false to cancel the navigation or { href } to send it elsewhere.
+  // false to cancel the navigation, { handled: true } to cancel it without
+  // "A plugin stopped this.", or { href } to send it elsewhere.
   onBeforeExternalLink: new HookBus(undefined, { onChange: linkChecksChanged }),
   // Observer (debounced) fired when the user changes the active text
   // selection inside an app surface. Receives SelectionContext.

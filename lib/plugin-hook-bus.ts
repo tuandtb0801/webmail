@@ -116,6 +116,18 @@ export function setHookDialogGate(gate: HookDialogGate | null): void {
   dialogGate = gate;
 }
 
+/**
+ * `{ handled: true }` from onBeforeExternalLink (#2825): the plugin stopped
+ * the link and already told the user, so the generic veto line stays quiet.
+ * A rewrite (`{ href }`, even beside `handled`) is a different answer.
+ * Kept here, not imported: plugin-hook-result.ts already imports the buses.
+ */
+function isHandledLink(result: unknown): boolean {
+  if (!result || typeof result !== 'object') return false;
+  const answer = result as { handled?: unknown };
+  return answer.handled === true && !('href' in answer);
+}
+
 /** Notified when a plugin vetoes a user action (#2177). */
 export type HookVetoNotifier = (pluginId: string) => void;
 let vetoNotifier: HookVetoNotifier | null = null;
@@ -516,8 +528,10 @@ export class HookBus<T extends (...args: any[]) => any> {
         if (this.opts.failClosed) return { allowed: false };
         continue;
       }
-      if (result === false) {
-        if (!this.opts.silentVeto) vetoNotifier?.(pluginId);
+      if (result === false || isHandledLink(result)) {
+        // `{ handled: true }` is a link the plugin already explained (#2825).
+        // A plain false still tells the user that a plugin stopped it.
+        if (result === false && !this.opts.silentVeto) vetoNotifier?.(pluginId);
         return { allowed: false };
       }
       const next = result === undefined || result === null || result === true ? undefined : accept(result, value);

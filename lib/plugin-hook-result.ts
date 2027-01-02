@@ -11,7 +11,8 @@ import { isOpenableLinkHref } from './email-links';
 /**
  * `accept` for onBeforeExternalLink: a handler may return `{ href }` to send
  * the click elsewhere. Only a web address is taken, so a plugin can't turn a
- * link into javascript:, data: or a path inside the app.
+ * link into javascript:, data: or a path inside the app. `{ handled: true }`
+ * has no href, so it is not a rewrite: the bus treats it as a silent stop.
  */
 export function acceptLinkRewrite<T extends { href: string }>(result: unknown, current: T): T | undefined {
   if (!result || typeof result !== 'object') return undefined;
