@@ -106,8 +106,9 @@ function avatarAnswerFor(plugin: InstalledPlugin, result: unknown): unknown {
  */
 export function hookResultFor(plugin: InstalledPlugin, hookName: string, args: unknown[], result: unknown): unknown {
   // `{ handled: true }` is a plain object, so it crosses as itself. Narrowed
-  // here so a sandbox can't smuggle a rewrite in beside the silent stop.
-  if (hookName === 'onBeforeExternalLink' && isRecord(result) && result.handled === true) return { handled: true };
+  // only when there is no `href`, so a rewrite that also sets `handled: true`
+  // still goes through `acceptLinkRewrite` (which only accepts http(s)).
+  if (hookName === 'onBeforeExternalLink' && isRecord(result) && result.handled === true && !('href' in result)) return { handled: true };
   if (hookName === 'onAvatarResolve') return avatarAnswerFor(plugin, result);
   if (hookName === 'onBeforeEmailSend') return subjectAnswerFor(plugin, args, result);
   if (hookName !== 'onTransformOutgoingEmail' || !isRecord(result) || !isRecord(args[0])) return result;

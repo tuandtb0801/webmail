@@ -9,10 +9,22 @@ import type { ExternalLinkContext } from './plugin-types';
 import { isOpenableLinkHref } from './email-links';
 
 /**
+ * `{ handled: true }` from onBeforeExternalLink (#2825): the plugin stopped
+ * the link and already told the user, so the generic veto line stays quiet.
+ * A rewrite (`{ href }`, even beside `handled`) is a different answer.
+ */
+function isHandledLink(result: unknown): boolean {
+  if (!result || typeof result !== 'object') return false;
+  const answer = result as { handled?: unknown };
+  return answer.handled === true && !('href' in answer);
+}
+
+/**
  * `accept` for onBeforeExternalLink: a handler may return `{ href }` to send
  * the click elsewhere. Only a web address is taken, so a plugin can't turn a
  * link into javascript:, data: or a path inside the app. `{ handled: true }`
- * has no href, so it is not a rewrite: the bus treats it as a silent stop.
+ * has no href, so it is not a rewrite: resolveExternalLink treats it as a
+ * silent stop.
  */
 export function acceptLinkRewrite<T extends { href: string }>(result: unknown, current: T): T | undefined {
   if (!result || typeof result !== 'object') return undefined;
@@ -61,7 +73,7 @@ export function linkCheckActive(skipPluginId?: string): boolean {
 export async function resolveExternalLink(ctx: ExternalLinkContext, opts: { skipPluginId?: string } = {}): Promise<string | null> {
   const normalised = { ...ctx, href: normaliseLinkHref(ctx.href) };
   const outcome = linkCheckActive(opts.skipPluginId)
-    ? await uiHooks.onBeforeExternalLink.interceptWithValue(normalised, acceptLinkRewrite, { skipPluginId: opts.skipPluginId })
+    ? await uiHooks.onBeforeExternalLink.interceptWithValue(normalised, acceptLinkRewrite, { skipPluginId: opts.skipPluginId, isSilentVeto: isHandledLink })
     : { allowed: true as const, value: normalised };
   if (!outcome.allowed || !isOpenableLinkHref(outcome.value.href)) return null;
   return normaliseLinkHref(outcome.value.href);

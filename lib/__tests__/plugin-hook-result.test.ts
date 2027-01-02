@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { clearAllHooks, uiHooks } from '../plugin-hooks';
+import { clearAllHooks, emailHooks, uiHooks } from '../plugin-hooks';
 import { pluginErrorTracker, setHookVetoNotifier } from '../plugin-hook-bus';
 import { acceptLinkRewrite, resolveExternalLink } from '../plugin-hook-result';
 
@@ -126,5 +126,11 @@ describe('onBeforeExternalLink veto notice (#2825)', () => {
     uiHooks.onBeforeExternalLink.register('second', () => false);
     expect(await resolveExternalLink(ctx)).toBeNull();
     expect(notified).toEqual(['second']);
+  });
+
+  it('does not treat { handled: true } as a silent stop on other interceptWithValue hooks', async () => {
+    emailHooks.onBeforeCompose.register('composer', () => ({ handled: true }));
+    const out = await emailHooks.onBeforeCompose.interceptWithValue({}, (_result, current) => ({ ...current }));
+    expect(out).toEqual({ allowed: true, value: {} });
   });
 });

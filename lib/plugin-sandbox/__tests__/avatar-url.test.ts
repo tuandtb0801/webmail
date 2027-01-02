@@ -6,9 +6,14 @@ describe('onBeforeExternalLink answers from the sandbox (#2825)', () => {
   const plugin = { id: 'links' } as InstalledPlugin;
   const args = [{ href: 'https://a.example/' }];
 
-  it('forwards { handled: true } and drops anything else on it', () => {
+  it('forwards { handled: true } and drops extra fields when there is no href', () => {
     expect(hookResultFor(plugin, 'onBeforeExternalLink', args, { handled: true })).toEqual({ handled: true });
-    expect(hookResultFor(plugin, 'onBeforeExternalLink', args, { handled: true, href: 'javascript:alert(1)', extra: 1 })).toEqual({ handled: true });
+    expect(hookResultFor(plugin, 'onBeforeExternalLink', args, { handled: true, extra: 1 })).toEqual({ handled: true });
+  });
+
+  it('leaves { handled: true, href } unchanged so the bus handles it as a rewrite', () => {
+    expect(hookResultFor(plugin, 'onBeforeExternalLink', args, { handled: true, href: 'https://proxy.example/?u=a' })).toEqual({ handled: true, href: 'https://proxy.example/?u=a' });
+    expect(hookResultFor(plugin, 'onBeforeExternalLink', args, { handled: true, href: 'javascript:alert(1)' })).toEqual({ handled: true, href: 'javascript:alert(1)' });
   });
 
   it('leaves a plain false and a rewrite unchanged', () => {
